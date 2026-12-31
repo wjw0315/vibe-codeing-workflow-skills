@@ -1,0 +1,15 @@
+{
+ "multica_id": "8037ff59-272d-48cf-bd2f-c984bf96df78",
+ "updated_at": "2026-12-16T08:13:29Z",
+ "content_sha256": "8f595652c4fcccb78a7ea1fee931e7857729f14cd4ad46645b41e207d3700aed",
+ "files": [
+  "agents/openai.yaml",
+  "references/module-agents.md",
+  "references/project-learning.md",
+  "references/requirement.md",
+  "references/xxie-guide.md",
+  "references/xxie.md",
+  "scripts/prepare-module-agents.mjs",
+  "templates/proposal.md"
+ ]
+}

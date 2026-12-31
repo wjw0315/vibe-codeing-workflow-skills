@@ -1,0 +1,11 @@
+{
+ "multica_id": "e4751abe-ed8e-4b6c-adde-1cb2cf6e703a",
+ "updated_at": "2026-12-16T08:13:29Z",
+ "content_sha256": "361424aadc6e613d784d03a08608f90dfe2996f30a325ba03f7ba8000e7c0ce6",
+ "files": [
+  "agents/openai.yaml",
+  "assets/example.html",
+  "references/annotations.md",
+  "references/board.md"
+ ]
+}

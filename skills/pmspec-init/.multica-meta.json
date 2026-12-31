@@ -1,0 +1,18 @@
+{
+ "multica_id": "2e221efa-2650-4ec3-9f75-3142e618ee3c",
+ "updated_at": "2026-12-16T08:13:12Z",
+ "content_sha256": "8dfcc448a53fc204881644ea9e22a899cfe23ed94e98496af16288faac1720d8",
+ "files": [
+  "agents/openai.yaml",
+  "agents/xxie.md",
+  "agents/xxie.toml",
+  "references/design-system.md",
+  "scripts/install.mjs",
+  "scripts/inventory.mjs",
+  "templates/design/brand.md",
+  "templates/design/components.md",
+  "templates/design/DESIGN.md",
+  "templates/design/foundations.md",
+  "templates/design/patterns.md"
+ ]
+}

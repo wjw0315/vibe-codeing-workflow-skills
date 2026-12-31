@@ -1,0 +1,11 @@
+{
+ "multica_id": "79c083fc-5688-4aaf-9fd4-69a9453b7959",
+ "updated_at": "2026-12-16T01:33:34Z",
+ "content_sha256": "730ed8451bf13f65b7a66e2380d03cf386bab7d3b2a18674e2be4cc89bc2fe6b",
+ "files": [
+  "agents/openai.yaml",
+  "scripts/plan.mjs",
+  "scripts/transaction.mjs",
+  "scripts/update.mjs"
+ ]
+}

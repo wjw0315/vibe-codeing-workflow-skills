@@ -1,0 +1,10 @@
+{
+ "multica_id": "8add87e1-e581-4cd8-82a5-423e4f5c5c3d",
+ "updated_at": "2026-12-16T01:33:20Z",
+ "content_sha256": "d94491a16cdbad9f43b7ad515ac925b311705c61b00a6aa79149b0edfa43ec9b",
+ "files": [
+  "agents/openai.yaml",
+  "references/mindline.md",
+  "references/readiness.md"
+ ]
+}

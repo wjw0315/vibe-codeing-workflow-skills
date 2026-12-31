@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# update-check — periodic version check (GStack-style, adapted for this repo).
+#
+# Output (one line, or nothing):
+#   UPGRADE_AVAILABLE <installed> <remote>  — remote VERSION differs from installed
+#   CHECK_FAILED <reason>                   — check crashed or remote unreadable;
+#                                             never reported as up-to-date
+#   (nothing)                               — up to date, snoozed, disabled, or not installed
+#
+# State (created by install.sh):
+#   $VIBE_SKILLS_STATE_DIR/version         — installed VERSION snapshot (marker: installed)
+#   $VIBE_SKILLS_STATE_DIR/last-update-check — cache: line1 outcome, line2 remote ver
+#   $VIBE_SKILLS_STATE_DIR/update-snoozed  — "<ver> <level> <until_epoch>"
+#   $VIBE_SKILLS_STATE_DIR/auto-upgrade    — present = auto-install upgrades
+#
+# Flags: --force (bust cache+snooze) | --snooze (snooze current upgrade)
+# Env: VIBE_SKILLS_STATE_DIR, VIBE_SKILLS_REMOTE_URL, VIBE_SKILLS_REPO_URL
+set -uo pipefail
+trap 'rc=$?; echo "CHECK_FAILED update-check crashed (line $LINENO, rc=$rc) — update status UNKNOWN, not up-to-date"; exit 0' ERR
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STATE_DIR="${VIBE_SKILLS_STATE_DIR:-$HOME/.config/vibe-skills-hub}"
+REMOTE_URL="${VIBE_SKILLS_REMOTE_URL:-https://raw.githubusercontent.com/wjw0315/vibe-codeing-workflow-skills/main/VERSION}"
+REPO_URL="${VIBE_SKILLS_REPO_URL:-https://github.com/wjw0315/vibe-codeing-workflow-skills}"
+CACHE_FILE="$STATE_DIR/last-update-check"
+SNOOZE_FILE="$STATE_DIR/update-snoozed"
+VERSION_FILE="$STATE_DIR/version"
+
+# Not installed → stay silent.
+[ -f "$VERSION_FILE" ] || exit 0
+INSTALLED="$(head -n1 "$VERSION_FILE" 2>/dev/null)" || INSTALLED=""
+[ -n "$INSTALLED" ] || exit 0
+
+FORCE=0; SNOOZE_REQ=0
+[ "${1:-}" = "--force" ] && FORCE=1
+[ "${1:-}" = "--snooze" ] && SNOOZE_REQ=1
+
+[ "$FORCE" = "1" ] && rm -f "$CACHE_FILE" "$SNOOZE_FILE"
+
+# Replay cache (1h for outcomes, 10min for failures). --snooze needs the live
+# remote ver, so it skips replay.
+if [ "$SNOOZE_REQ" = "0" ] && [ "$FORCE" = "0" ] && [ -f "$CACHE_FILE" ]; then
+  _c_outcome="$(head -n1 "$CACHE_FILE")"
+  _c_remote="$(sed -n '2p' "$CACHE_FILE")"
+  _c_age=$(( $(date +%s) - $(stat -f %m "$CACHE_FILE" 2>/dev/null || echo 0) ))
+  case "$_c_outcome" in
+    CHECK_FAILED) _ttl=600 ;;
+    *) _ttl=3600 ;;
+  esac
+  if [ -n "$_c_outcome" ] && [ "$_c_age" -lt "$_ttl" ]; then
+    # snooze 优先于缓存重放: 已暂缓的升级不再提醒
+    if [ "$_c_outcome" = "UPGRADE_AVAILABLE" ] && [ -f "$SNOOZE_FILE" ]; then
+      _s_ver=$(awk '{print $1}' "$SNOOZE_FILE")
+      _s_until=$(awk '{print $3}' "$SNOOZE_FILE")
+      [ "$_s_ver" = "$_c_remote" ] && [ "$(date +%s)" -lt "${_s_until:-0}" ] && exit 0
+    fi
+    if [ "$_c_outcome" = "UPGRADE_AVAILABLE" ]; then
+      echo "UPGRADE_AVAILABLE $INSTALLED $_c_remote — run: $SELF_DIR/upgrade (or: $SELF_DIR/update-check --snooze)"
+    elif [ "$_c_outcome" = "CHECK_FAILED" ]; then
+      echo "$_c_outcome"
+    fi
+    # UP_TO_DATE 静默: 无输出即最新
+    exit 0
+  fi
+fi
+
+REMOTE="$(curl -sf --max-time 5 "$REMOTE_URL" 2>/dev/null | head -n1)" || REMOTE=""
+if [ -z "$REMOTE" ]; then
+  printf 'CHECK_FAILED\nremote-unreachable\n' > "$CACHE_FILE"
+  echo "CHECK_FAILED remote VERSION unreadable ($REMOTE_URL) — update status UNKNOWN, not up-to-date"
+  exit 0
+fi
+
+# --snooze: escalate 24h → 48h → 7d, keyed by remote ver.
+if [ "$SNOOZE_REQ" = "1" ]; then
+  _level=0
+  if [ -f "$SNOOZE_FILE" ]; then
+    _s_ver=$(awk '{print $1}' "$SNOOZE_FILE")
+    _level=$(awk '{print $2}' "$SNOOZE_FILE")
+    case "$_level" in *[!0-9]*|"") _level=0 ;; esac
+    [ "$_s_ver" = "$REMOTE" ] || _level=0
+  fi
+  _level=$((_level + 1))
+  case "$_level" in
+    1) _h=24 ;; 2) _h=48 ;; *) _h=168 ;;
+  esac
+  printf '%s %d %d\n' "$REMOTE" "$_level" "$(($(date +%s) + _h * 3600))" > "$SNOOZE_FILE"
+  echo "SNOOZED $REMOTE for ${_h}h"
+  exit 0
+fi
+
+# Snoozed for this remote ver → silent.
+if [ -f "$SNOOZE_FILE" ]; then
+  _s_ver=$(awk '{print $1}' "$SNOOZE_FILE")
+  _s_until=$(awk '{print $3}' "$SNOOZE_FILE")
+  [ "$_s_ver" = "$REMOTE" ] && [ "$(date +%s)" -lt "${_s_until:-0}" ] && exit 0
+fi
+
+if [ "$REMOTE" = "$INSTALLED" ]; then
+  printf 'UP_TO_DATE\n%s\n' "$REMOTE" > "$CACHE_FILE"
+  exit 0
+fi
+
+_gt=$(python3 -c '
+import sys
+def key(v):
+    out = []
+    for part in v.strip().split("."):
+        out.append((0, int(part)) if part.isdigit() else (1, part))
+    return out
+a, b = key(sys.argv[1]), key(sys.argv[2])
+print("yes" if b > a else "no")
+' "$INSTALLED" "$REMOTE" 2>/dev/null) || _gt=""
+if [ "$_gt" = "yes" ]; then
+  printf 'UPGRADE_AVAILABLE\n%s\n' "$REMOTE" > "$CACHE_FILE"
+  if [ -f "$STATE_DIR/auto-upgrade" ] && [ -x "$SELF_DIR/upgrade" ]; then
+    if "$SELF_DIR/upgrade" --yes >/dev/null 2>&1; then
+      _new="$(head -n1 "$VERSION_FILE" 2>/dev/null || echo '?')"
+      echo "Auto-upgraded v$INSTALLED → v${_new} (repo skills + bugfix hooks)"
+      exit 0
+    fi
+  fi
+  echo "UPGRADE_AVAILABLE $INSTALLED $REMOTE — run: $SELF_DIR/upgrade (or: $SELF_DIR/update-check --snooze)"
+else
+  printf 'UP_TO_DATE\n%s\n' "$REMOTE" > "$CACHE_FILE"
+fi
+exit 0

@@ -1,0 +1,8 @@
+{
+ "multica_id": "eb4e915a-7351-4d0f-a27b-915c5de4a77f",
+ "updated_at": "2026-12-23T11:34:47Z",
+ "content_sha256": "95f2f2047a5442cd7cd0c41a22580d14fdd2e8dbe56c52e4df75436e3dcbbd52",
+ "files": [
+  "scripts/md-table-recalc.py"
+ ]
+}

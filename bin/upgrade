@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# upgrade — pull latest repo and reinstall to the targets recorded at install time.
+# Installed by install.sh into ~/.local/share/vibe-skills-hub/bin/.
+set -euo pipefail
+STATE_DIR="${VIBE_SKILLS_STATE_DIR:-$HOME/.config/vibe-skills-hub}"
+REPO_URL="${VIBE_SKILLS_REPO_URL:-https://github.com/wjw0315/vibe-codeing-workflow-skills}"
+META="$STATE_DIR/installed.json"
+
+[ -f "$META" ] || { echo "not installed (no $META) — run install.sh from the repo first" >&2; exit 1; }
+_repo=$(python3 -c "import json;print(json.load(open('$META'))['repo'])")
+_skills=$(python3 -c "import json;print(','.join(json.load(open('$META')).get('skills_targets',[])))")
+_hooks=$(python3 -c "import json;print(','.join(json.load(open('$META')).get('hooks_targets',[])))")
+
+[ -d "$_repo/.git" ] || { echo "repo missing or not git: $_repo — clone $REPO_URL and rerun install.sh" >&2; exit 1; }
+
+OLD=$(cat "$STATE_DIR/version" 2>/dev/null || echo '?')
+git -C "$_repo" pull --ff-only
+"$_repo/install.sh" --skills "$_skills" --hooks "$_hooks" --yes
+NEW=$(cat "$STATE_DIR/version")
+echo "upgraded v$OLD → v$NEW (skills: ${_skills:-none}; hooks: ${_hooks:-none})"

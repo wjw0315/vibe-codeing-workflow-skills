@@ -1,0 +1,8 @@
+{
+ "multica_id": "386bfda3-fa47-4335-973b-ac01853d5876",
+ "updated_at": "2026-12-16T01:33:31Z",
+ "content_sha256": "74e63dc49b44631414c082895c7a3b7fc1cf3e780ef1fc6ef44a2a9dcfc04dd8",
+ "files": [
+  "agents/openai.yaml"
+ ]
+}
